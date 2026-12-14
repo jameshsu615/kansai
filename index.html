@@ -807,7 +807,7 @@ function boot(){
   });
   Store.sub("expenses",function(docs){expenses=docs;renderMoney()});
   Store.sub("checks",function(docs){checks=docs;renderPrep()});
-  fetchRates();fetchWx();setInterval(fetchWx,30*60*1000);setInterval(fetchRates,6*60*60*1000);
+  fetchRates();fetchWx();setInterval(fetchWx,30*60*1000);document.addEventListener("visibilitychange",function(){if(!document.hidden){fetchWx();fetchRates()}});window.addEventListener("pageshow",function(){fetchWx();fetchRates()});setInterval(fetchRates,6*60*60*1000);
 }
 updateMeBtn();
 if(!meSet)openWho(false);
