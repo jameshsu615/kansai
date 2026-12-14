@@ -564,7 +564,7 @@ function renderMoney(force){
 
   /* 設定 */
   h+='<details class="card cfg"'+(cfgOpen?' open':'')+'><summary>旅伴與匯率設定</summary>'+
-   '<div class="muted" style="margin-top:8px">目前匯率更新時間:'+esc(cfg.ratesAt)+'。網頁沒辦法自己上網抓即時匯率,出發前與換匯、刷卡後,請到 <a class="maplink" style="font-size:14px;min-height:0" href="https://rate.bot.com.tw/xrt?Lang=zh-TW" target="_blank" rel="noopener noreferrer">臺灣銀行牌告匯率</a> 查最新匯率,再改下面的數字。已記下的花費保留記帳當下的匯率。</div>'+
+   '<div class="muted" style="margin-top:8px">目前匯率更新時間:'+esc(cfg.ratesAt)+'。美元與日圓每次開啟會自動抓臺灣銀行牌告匯率(港幣沒有來源,請手動填)。手動改過任一個匯率後,就不再自動更新。換匯、刷卡後想用實際匯率,可到 <a class="maplink" style="font-size:14px;min-height:0" href="https://rate.bot.com.tw/xrt?Lang=zh-TW" target="_blank" rel="noopener noreferrer">臺灣銀行牌告匯率</a> 查再手動改。已記下的花費保留記帳當下的匯率。</div>'+
    '<label class="fld">我是誰(新增花費時預設付款人,只存在這支手機)<select id="c-me">'+M.map(function(m,k){return '<option value="'+k+'"'+(k===me?' selected':'')+'>'+esc(m)+'</option>'}).join("")+'</select></label>'+
    M.map(function(m,k){return '<label class="fld">旅伴 '+(k+1)+' 的名字<input class="c-name" data-k="'+k+'" value="'+esc(m)+'" maxlength="12"></label>'}).join("")+
    '<div class="grid2">'+["JPY","HKD","USD"].map(function(c){return '<label class="fld">'+c+' → 台幣<input class="c-rate" data-c="'+c+'" type="number" inputmode="decimal" step="any" min="0" value="'+esc(cfg.rates[c])+'"></label>'}).join("")+'</div></details>';
@@ -739,15 +739,39 @@ function setStatus(shared){
   var s=$("#status");s.className="status"+(shared?" shared":"");
   s.lastChild.textContent=shared?"旅伴共用中":"只存在這台裝置";
 }
+
+/* ---------- 即時匯率與大阪天氣(GitHub 版:網頁直接去抓) ---------- */
+var liveRates=null;
+function applyLive(){
+  if(!liveRates)return;
+  if(/手動更新/.test(cfg.ratesAt||""))return;
+  cfg.rates=Object.assign({},cfg.rates,{JPY:liveRates.JPY,USD:liveRates.USD,TWD:1});
+  cfg.ratesAt=liveRates.at;
+}
+function fetchRates(){
+  fetch("https://cdn.jsdelivr.net/gh/taiwan-publisher-group/prebid-currencies-for-twd/docs/latest.json",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){
+    var u=j&&j.conversions&&j.conversions.USD&&j.conversions.USD.TWD,y=j&&j.conversions&&j.conversions.JPY&&j.conversions.JPY.TWD;
+    if(typeof u!=="number"||typeof y!=="number"||!(u>0)||!(y>0))return;
+    liveRates={USD:u,JPY:y,at:String(j.dataAsOf||"").slice(0,10)+"(臺灣銀行牌告,自動更新;HKD 為參考值)"};
+    applyLive();renderMoney();
+  }).catch(function(){});
+}
+var WXC=function(c){if(c===0)return "clear";if(c<=2)return "partly_cloudy";if(c===3)return "cloudy";if(c===45||c===48)return "fog";if((c>=51&&c<=67)||(c>=80&&c<=82))return "rain";if((c>=71&&c<=77)||c===85||c===86)return "snow";if(c>=95)return "thunderstorm";return "cloudy"};
+function fetchWx(){
+  fetch("https://api.open-meteo.com/v1/forecast?latitude=34.6937&longitude=135.5023&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FTokyo&forecast_days=1").then(function(r){return r.json()}).then(function(j){
+    if(!j||!j.current||typeof j.current.temperature_2m!=="number")return;
+    renderWx({t:j.current.temperature_2m,hi:j.daily.temperature_2m_max[0],lo:j.daily.temperature_2m_min[0],c:WXC(j.current.weather_code),at:String(j.current.time).replace("T"," ")});
+  }).catch(function(){});
+}
 function boot(){
   Store.sub("trip",function(docs){
-    renderWx(docs.filter(function(d){return d.id==="weather"})[0]);
     var s=docs.filter(function(d){return d.id==="settings"})[0];
     if(s){
       if(s.members&&s.members.length)cfg.members=s.members;
       if(s.rates)cfg.rates=Object.assign({},DEF_RATES,s.rates);
       if(s.ratesAt)cfg.ratesAt=s.ratesAt;
     }
+    applyLive();
     if(me>=cfg.members.length)me=0;
     updateMeBtn();
     if(!$("#who").hidden)renderWho();
@@ -755,6 +779,7 @@ function boot(){
   });
   Store.sub("expenses",function(docs){expenses=docs;renderMoney()});
   Store.sub("checks",function(docs){checks=docs;renderPrep()});
+  fetchRates();fetchWx();setInterval(fetchWx,30*60*1000);setInterval(fetchRates,6*60*60*1000);
 }
 updateMeBtn();
 if(!meSet)openWho(false);
