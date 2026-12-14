@@ -749,12 +749,16 @@ function applyLive(){
   cfg.ratesAt=liveRates.at;
 }
 function fetchRates(){
-  fetch("https://cdn.jsdelivr.net/gh/taiwan-publisher-group/prebid-currencies-for-twd/docs/latest.json",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){
-    var u=j&&j.conversions&&j.conversions.USD&&j.conversions.USD.TWD,y=j&&j.conversions&&j.conversions.JPY&&j.conversions.JPY.TWD;
-    if(typeof u!=="number"||typeof y!=="number"||!(u>0)||!(y>0))return;
-    liveRates={USD:u,JPY:y,at:String(j.dataAsOf||"").slice(0,10)+"(臺灣銀行牌告,自動更新;HKD 為參考值)"};
-    applyLive();renderMoney();
-  }).catch(function(){});
+  var urls=["https://raw.githubusercontent.com/taiwan-publisher-group/prebid-currencies-for-twd/master/docs/latest.json","https://cdn.jsdelivr.net/gh/taiwan-publisher-group/prebid-currencies-for-twd@master/docs/latest.json"];
+  (function tryOne(i){
+    if(i>=urls.length)return;
+    fetch(urls[i],{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){
+      var u=Number(j&&j.conversions&&j.conversions.USD&&j.conversions.USD.TWD),y=Number(j&&j.conversions&&j.conversions.JPY&&j.conversions.JPY.TWD);
+      if(!(u>0)||!(y>0)||u<20||u>50||y<0.1||y>0.4){tryOne(i+1);return}
+      liveRates={USD:u,JPY:y,at:String(j.dataAsOf||"").slice(0,10)+"(臺灣銀行牌告,自動更新;HKD 為參考值)"};
+      applyLive();renderMoney();
+    }).catch(function(){tryOne(i+1)});
+  })(0);
 }
 var WXC=function(c){if(c===0)return "clear";if(c<=2)return "partly_cloudy";if(c===3)return "cloudy";if(c===45||c===48)return "fog";if((c>=51&&c<=67)||(c>=80&&c<=82))return "rain";if((c>=71&&c<=77)||c===85||c===86)return "snow";if(c>=95)return "thunderstorm";return "cloudy"};
 function fetchWx(){
