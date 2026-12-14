@@ -761,12 +761,36 @@ function fetchRates(){
   })(0);
 }
 var WXC=function(c){if(c===0)return "clear";if(c<=2)return "partly_cloudy";if(c===3)return "cloudy";if(c===45||c===48)return "fog";if((c>=51&&c<=67)||(c>=80&&c<=82))return "rain";if((c>=71&&c<=77)||c===85||c===86)return "snow";if(c>=95)return "thunderstorm";return "cloudy"};
-function fetchWx(){
+function jmaC(code){var c=String(code||""),d=c.charAt(0);if(c==="100"||c==="101")return d==="1"&&c==="100"?"clear":"partly_cloudy";if(d==="1")return "partly_cloudy";if(c==="201"||c==="210"||c==="211")return "partly_cloudy";if(d==="2")return "cloudy";if(d==="3")return "rain";if(d==="4")return "snow";return "cloudy"}
+function fetchWxOM(){
   fetch("https://api.open-meteo.com/v1/forecast?latitude=34.6937&longitude=135.5023&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FTokyo&forecast_days=1").then(function(r){return r.json()}).then(function(j){
     if(!j||!j.current||typeof j.current.temperature_2m!=="number")return;
     renderWx({t:j.current.temperature_2m,hi:j.daily.temperature_2m_max[0],lo:j.daily.temperature_2m_min[0],c:WXC(j.current.weather_code),at:String(j.current.time).replace("T"," ")});
   }).catch(function(){});
 }
+function fetchWx(){
+  var J="https://www.jma.go.jp/bosai/";
+  fetch(J+"amedas/data/latest_time.txt",{cache:"no-store"}).then(function(r){return r.text()}).then(function(lt){
+    var m=String(lt).trim().match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d)/);if(!m)throw 0;
+    var blk=("0"+Math.floor(+m[4]/3)*3).slice(-2);
+    return Promise.all([
+      fetch(J+"amedas/data/point/62078/"+m[1]+m[2]+m[3]+"_"+blk+".json",{cache:"no-store"}).then(function(r){return r.json()}),
+      fetch(J+"forecast/data/forecast/270000.json",{cache:"no-store"}).then(function(r){return r.json()})
+    ]);
+  }).then(function(x){
+    var pt=x[0],f=x[1],ks=Object.keys(pt).sort(),t=null,k=null;
+    for(var i=ks.length-1;i>=0;i--){var v=pt[ks[i]].temp;if(v&&typeof v[0]==="number"){t=v[0];k=ks[i];break}}
+    if(t===null)throw 0;
+    var ts=f[0].timeSeries,w=ts[0].areas[0],hi,lo,lab="";
+    var tr=ts[2]&&ts[2].areas&&ts[2].areas[0],td=ts[2]&&ts[2].timeDefines&&ts[2].timeDefines[0];
+    if(tr&&tr.temps&&tr.temps.length>=2){lo=+tr.temps[0];hi=+tr.temps[1];var today=k.slice(0,4)+"-"+k.slice(4,6)+"-"+k.slice(6,8);if(String(td).slice(0,10)!==today)lab="明 "}
+    var r={t:t,c:jmaC(w.weatherCodes&&w.weatherCodes[0]),at:k.slice(4,6)+"-"+k.slice(6,8)+" "+k.slice(8,10)+":"+k.slice(10,12)};
+    if(isFinite(hi)&&isFinite(lo)){r.hi=hi;r.lo=lo}
+    renderWx(r);
+    if(lab&&r.hi!==undefined){$("#wxS").textContent=$("#wxS").textContent.replace(" "+Math.round(hi)+"/"," 明"+Math.round(hi)+"/")}
+  }).catch(function(){fetchWxOM()});
+}
+
 function boot(){
   Store.sub("trip",function(docs){
     var s=docs.filter(function(d){return d.id==="settings"})[0];
