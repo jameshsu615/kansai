@@ -245,6 +245,8 @@ nav.tabs button[aria-current=page]{background:var(--pink-soft);border-color:var(
   <div id="who-list"></div>
   <button class="btn ghost sm" id="who-x" type="button" hidden style="font-family:var(--font-b);min-height:40px">先不換</button>
 </div></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 (function(){
 "use strict";
@@ -759,10 +761,15 @@ if(!meSet)openWho(false);
 renderMoney();renderPrep();
 var started=false;
 function go(db){if(started)return;started=true;Store.db=db||null;setStatus(!!db);boot()}
+var SEED=[{"id": "s01", "group": "預約與購票", "order": 1, "text": "預約奧伊吹接駁巴士(1/27,5 個座位)", "done": false}, {"id": "s02", "group": "預約與購票", "order": 2, "text": "預約奧伊吹雪具與雪衣租借", "done": false}, {"id": "s03", "group": "預約與購票", "order": 3, "text": "預約和服店(1/28,5 人同一時段)", "done": false}, {"id": "s04", "group": "預約與購票", "order": 4, "text": "購買 USJ 入場券 5 張(1/29)", "done": false}, {"id": "s05", "group": "預約與購票", "order": 5, "text": "決定是否買 USJ 快速通關", "done": false}, {"id": "s06", "group": "預約與購票", "order": 6, "text": "確認白川鄉點燈巴士與夜間巴士的發車、到達時間(1/31)", "done": false}, {"id": "s07", "group": "預約與購票", "order": 7, "text": "查勝尾寺公車班次與回程末班(1/30)", "done": false}, {"id": "s08", "group": "預約與購票", "order": 8, "text": "熱門餐廳訂位(5 人)", "done": false}, {"id": "s09", "group": "證件與錢", "order": 10, "text": "護照效期超過半年", "done": false}, {"id": "s10", "group": "證件與錢", "order": 11, "text": "填寫 Visit Japan Web", "done": false}, {"id": "s11", "group": "證件與錢", "order": 12, "text": "換日圓現金", "done": false}, {"id": "s12", "group": "證件與錢", "order": 13, "text": "信用卡可海外刷,確認回饋與手續費", "done": false}, {"id": "s13", "group": "證件與錢", "order": 14, "text": "網路:eSIM 或網卡", "done": false}, {"id": "s14", "group": "滑雪與保暖", "order": 20, "text": "雪衣、雪褲或防水外層", "done": false}, {"id": "s15", "group": "滑雪與保暖", "order": 21, "text": "手套、毛帽、圍巾", "done": false}, {"id": "s16", "group": "滑雪與保暖", "order": 22, "text": "暖暖包(點燈夜 -5 到 -10°C)", "done": false}, {"id": "s17", "group": "滑雪與保暖", "order": 23, "text": "防滑雪靴或冰爪", "done": false}, {"id": "s18", "group": "滑雪與保暖", "order": 24, "text": "保暖內搭與厚襪", "done": false}, {"id": "s19", "group": "其他", "order": 30, "text": "行動電源(登機要手提)", "done": false}, {"id": "s20", "group": "其他", "order": 31, "text": "日本插頭轉接頭", "done": false}, {"id": "s21", "group": "其他", "order": 32, "text": "常備藥與個人用品", "done": false}, {"id": "s22", "group": "預約與購票", "order": 9, "text": "預約去回程機場接駁", "done": false}];
 try{
-  if(window.claude&&window.claude.use){
-    var timer=setTimeout(function(){go(null)},8000);
-    window.claude.use("db").then(function(d){clearTimeout(timer);go(d)},function(){clearTimeout(timer);go(null)});
+  if(window.firebase){
+    firebase.initializeApp({apiKey:"AIzaSyBF23035mdqzc_YMd3dE3WUmEzf2aKDRQY",authDomain:"kansai-trip-b94be.firebaseapp.com",projectId:"kansai-trip-b94be",storageBucket:"kansai-trip-b94be.firebasestorage.app",messagingSenderId:"961531142835",appId:"1:961531142835:web:f8675dbef2db1117da06c6"});
+    var fdb=firebase.firestore();
+    fdb.doc("trip/seeded").get().then(function(d){
+      if(!d.exists){SEED.forEach(function(x){var id=x.id,o=Object.assign({},x);delete o.id;fdb.doc("checks/"+id).set(o)});fdb.doc("trip/seeded").set({at:Date.now()})}
+    }).catch(function(){});
+    go(fdb);
   }else go(null);
 }catch(e){go(null)}
 })();
